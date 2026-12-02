@@ -534,6 +534,88 @@ func Test_Command_Parse(t *testing.T) {
 		assert.Equal(t, []string{"arg0", "arg1"}, root.Args())
 	})
 
+	t.Run("subcommand flag after arguments", func(t *testing.T) {
+		// --- Given ---
+		root := fixture.TstCmd()
+		args := []string{"sub-b", "arg0", "--sb", "abc", "arg1"}
+
+		// --- When ---
+		err := root.Parse(args...)
+
+		// --- Then ---
+		assert.NoError(t, err)
+		assert.Equal(t, "abc", root.Find("sub-b").Flags().GetString("sb"))
+		assert.Equal(t, []string{"arg0", "arg1"}, root.Args())
+	})
+
+	t.Run("bool flag after arguments", func(t *testing.T) {
+		// --- Given ---
+		root := fixture.TstCmd()
+		args := []string{"sub-b", "arg0", "-h", "arg1"}
+
+		// --- When ---
+		err := root.Parse(args...)
+
+		// --- Then ---
+		assert.NoError(t, err)
+		assert.True(t, root.Find("sub-b").Flags().GetBool("help"))
+		assert.Equal(t, []string{"arg0", "arg1"}, root.Args())
+	})
+
+	t.Run("flag with value after equals after arguments", func(t *testing.T) {
+		// --- Given ---
+		root := fixture.TstCmd()
+		args := []string{"sub-b", "arg0", "--sb=abc", "arg1"}
+
+		// --- When ---
+		err := root.Parse(args...)
+
+		// --- Then ---
+		assert.NoError(t, err)
+		assert.Equal(t, "abc", root.Find("sub-b").Flags().GetString("sb"))
+		assert.Equal(t, []string{"arg0", "arg1"}, root.Args())
+	})
+
+	t.Run("undefined dash arguments stay arguments", func(t *testing.T) {
+		// --- Given ---
+		root := fixture.TstCmd()
+		args := []string{"sub-b", "arg0", "-1", "-x", "-", "--sa"}
+
+		// --- When ---
+		err := root.Parse(args...)
+
+		// --- Then ---
+		assert.NoError(t, err)
+		want := []string{"arg0", "-1", "-x", "-", "--sa"}
+		assert.Equal(t, want, root.Args())
+	})
+
+	t.Run("double dash ends the flags after arguments", func(t *testing.T) {
+		// --- Given ---
+		root := fixture.TstCmd()
+		args := []string{"sub-b", "arg0", "--", "--sb", "abc"}
+
+		// --- When ---
+		err := root.Parse(args...)
+
+		// --- Then ---
+		assert.NoError(t, err)
+		assert.Equal(t, "sb-def", root.Find("sub-b").Flags().GetString("sb"))
+		assert.Equal(t, []string{"arg0", "--sb", "abc"}, root.Args())
+	})
+
+	t.Run("error - flag value missing after arguments", func(t *testing.T) {
+		// --- Given ---
+		root := fixture.TstCmd()
+		args := []string{"sub-b", "arg0", "--sb"}
+
+		// --- When ---
+		err := root.Parse(args...)
+
+		// --- Then ---
+		assert.ErrorIs(t, xflag.ErrNeedsValue, err)
+	})
+
 	t.Run("error - unknown flag", func(t *testing.T) {
 		// --- Given ---
 		cmd := fixture.TstCmd()

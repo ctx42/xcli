@@ -290,7 +290,74 @@ func (cmd *Command) parse(args []string) (*Command, error) {
 	}
 
 	// The remaining arguments are for the current command.
+	if err = cmd.parseLate(); err != nil {
+		return nil, err
+	}
 	return cmd, nil
+}
+
+// parseLate parses the flags that follow the command's arguments, so a flag
+// may come after them ("approve KEY --yes"). A token after an argument is a
+// flag only when it names a flag the command defines, or -h or --help; any
+// other token, "-1" or "-" included, stays an argument, as does everything
+// after "--".
+func (cmd *Command) parseLate() error {
+	var args []string
+	rest := cmd.args
+	for len(rest) > 0 {
+		tok := rest[0]
+		if tok == "--" {
+			args = append(args, rest[1:]...)
+			break
+		}
+		name, ok := cmd.lateFlag(tok)
+		if !ok {
+			args = append(args, tok)
+			rest = rest[1:]
+			continue
+		}
+		size := 1
+		if !strings.Contains(tok, "=") && !cmd.isBoolFlag(name) {
+			size = min(2, len(rest))
+		}
+		err := cmd.flags.Parse(rest[:size])
+		if errors.Is(err, flag.ErrHelp) {
+			cmd.helpReq = true
+		} else if err != nil {
+			return err
+		}
+		rest = rest[size:]
+	}
+	cmd.args = args
+	return nil
+}
+
+// lateFlag returns the name of the flag the token sets and true, or false
+// when the token is no flag the command defines, nor -h or --help.
+func (cmd *Command) lateFlag(tok string) (string, bool) {
+	name, ok := strings.CutPrefix(tok, "-")
+	if !ok {
+		return "", false
+	}
+	name = strings.TrimPrefix(name, "-")
+	name, _, _ = strings.Cut(name, "=")
+	if name == "" || strings.HasPrefix(name, "-") {
+		return "", false
+	}
+	if cmd.flags.Lookup(name) != nil || name == "h" || name == "help" {
+		return name, true
+	}
+	return "", false
+}
+
+// isBoolFlag reports whether the command's flag of the name takes no value.
+func (cmd *Command) isBoolFlag(name string) bool {
+	flg := cmd.flags.Lookup(name)
+	if flg == nil {
+		return true // An undefined -h or --help takes no value.
+	}
+	bv, ok := flg.Value.(interface{ IsBoolFlag() bool })
+	return ok && bv.IsBoolFlag()
 }
 
 // Find finds command by its path. The path may start with the name of the
