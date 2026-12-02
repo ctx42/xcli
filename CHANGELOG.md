@@ -1,3 +1,6 @@
+## v0.2.0 (Wed, 02 Dec 2026 10:49:56 UTC)
+- feat(xcli): read a defined flag after the arguments.
+
 ## v0.1.2 (Tue, 24 Nov 2026 14:41:19 UTC)
 - chore(deps): update dependencies.
 
